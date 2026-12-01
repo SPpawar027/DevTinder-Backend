@@ -1,0 +1,504 @@
+{
+  "info": {
+    "_postman_id": "66efc3f5-77af-4f48-a0b1-65d3914d21af",
+    "name": "DevTinder Backend - Local",
+    "description": "Local API collection for the DevTinder Express backend. Import the companion local environment and select it before sending requests. Authentication uses the httpOnly `token` cookie set by Login; Postman should retain and send it automatically for protected requests. The local server defaults to http://localhost:3000.\n\nSuggested flow: Health Check → Sign Up → Login → Profile / Update Profile → Logout. Sign Up generates a fresh Gmail address in the `testEmail` collection variable. Connection requests use `connectionUserId`, which must be set to another user's MongoDB ObjectId. Responses are documented in each request description.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "testEmail",
+      "value": ""
+    },
+    {
+      "key": "testPassword",
+      "value": "LocalTest#2026"
+    },
+    {
+      "key": "connectionUserId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Health",
+      "description": "Unauthenticated service check.",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Confirms the Express server is responding. Expected response: HTTP 200 with `Healthy!`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Health check returns 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Health check reports healthy', function () {",
+                  "  pm.expect(pm.response.text()).to.include('Healthy');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Authentication and Profile",
+      "description": "Sign Up and Login before using protected endpoints. The API authenticates with a cookie, not an Authorization bearer token.",
+      "item": [
+        {
+          "name": "Sign Up",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('testEmail', 'devtinder.postman.' + Date.now() + '@gmail.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sign up creates the test account', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Generated test email is available for Login', function () {",
+                  "  pm.expect(pm.collectionVariables.get('testEmail')).to.match(/@gmail\\.com$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Avery\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "signup"
+              ]
+            },
+            "description": "Creates a disposable local test account. The pre-request script generates a unique Gmail address because the current User schema only accepts @gmail.com addresses. Expected response: HTTP 201. The email is stored in the `testEmail` collection variable for Login."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeds', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "description": "Logs in using the account created by Sign Up. On success, the server sets an httpOnly `token` cookie; Postman should keep it in its cookie jar for protected requests. The current backend returns plain text rather than a JSON token."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Authenticated profile is returned', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.have.property('user');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profile"
+              ]
+            },
+            "description": "Protected. Send after Login; no request body is required. Expected response: HTTP 200 with the signed-in user (password and token are omitted)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update My Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gender\": \"female\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/profile/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profile",
+                "update"
+              ]
+            },
+            "description": "Protected. The update validator accepts `firstName`, `lastName`, `gender`, `photourl`, `skills`, `location`, and `dob`. The User schema accepts gender values `male`, `female`, or `others`. Skills may contain at most five entries. Expected response: HTTP 201."
+          },
+          "response": []
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{testPassword}}\",\n  \"newPassword\": \"LocalTest#2026-Updated\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/forgotPassword",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forgotPassword"
+              ]
+            },
+            "description": "Protected password change (the route is named `/forgotPassword` but requires an authenticated cookie and the current password). After success, update `testPassword` to `LocalTest#2026-Updated` before logging in again."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            },
+            "description": "Clears the login cookie. Expected response: HTTP 200. Login again before sending another protected request."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete My Profile",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profile/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profile",
+                "delete"
+              ]
+            },
+            "description": "Destructive: permanently deletes the currently authenticated test account. Run only when you no longer need this account."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Users",
+      "description": "User lookup endpoints. Both requests require the authenticated cookie.",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/userlist",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "userlist"
+              ]
+            },
+            "description": "Returns all users. Password and token fields are removed by the User model's JSON transform. This is useful for checking the account created by Sign Up."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User by First Name",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Avery\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/getUserName",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getUserName"
+              ]
+            },
+            "description": "Protected. The GET handler reads `firstName` from a JSON request body and searches for an exact match. Expected response: HTTP 200 with the matching user, or HTTP 400 if no user is found."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Connections",
+      "description": "Connection endpoints require the authenticated cookie. Set the collection variable `connectionUserId` to another user's MongoDB ObjectId before sending a request.",
+      "item": [
+        {
+          "name": "Send Interest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Connection request is created', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.have.property('connection');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connection/interested/{{connectionUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connection",
+                "interested",
+                "{{connectionUserId}}"
+              ]
+            },
+            "description": "Protected. Creates and persists a pending connection request to the user specified by `connectionUserId`. The ID must belong to another existing user. Expected response: HTTP 200 with the new connection."
+          },
+          "response": []
+        },
+        {
+          "name": "Ignore Connection Request",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connection/ignore/{{connectionUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connection",
+                "ignore",
+                "{{connectionUserId}}"
+              ]
+            },
+            "description": "Protected. Creates an ignored connection record for the specified user. Expected response: HTTP 200 with the connection."
+          },
+          "response": []
+        },
+        {
+          "name": "Accept Connection Request",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connection/accept/{{connectionUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connection",
+                "accept",
+                "{{connectionUserId}}"
+              ]
+            },
+            "description": "Protected. Accepts a pending connection between the signed-in user and `connectionUserId`. A pending request between these users must already exist. Expected response: HTTP 200."
+          },
+          "response": []
+        },
+        {
+          "name": "Reject Connection Request",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connection/reject/{{connectionUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connection",
+                "reject",
+                "{{connectionUserId}}"
+              ]
+            },
+            "description": "Protected. Rejects a pending connection between the signed-in user and `connectionUserId`. A pending request between these users must already exist. Expected response: HTTP 200."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Pending Connection Requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connection/request-list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connection",
+                "request-list"
+              ]
+            },
+            "description": "Protected. Returns pending connection requests addressed to the signed-in user, with sender profile fields populated. Expected response: HTTP 200 with a `connections` array."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Friends",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connection/friends",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connection",
+                "friends"
+              ]
+            },
+            "description": "Protected. Returns accepted connections involving the signed-in user. Expected response: HTTP 200 with a `connections` array."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
